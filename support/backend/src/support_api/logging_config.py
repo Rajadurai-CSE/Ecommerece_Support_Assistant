@@ -12,11 +12,13 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
+from ecommerce_guardrails import redact_payment
+
 request_id: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 def safe_text(value: object, settings, limit: int | None = None) -> str:
-    text = str(value)
+    text = redact_payment(str(value))
     for name in ("google_api_key", "db_password", "app_db_password"):
         secret = getattr(settings, name, None)
         if secret is not None and secret.get_secret_value():
@@ -91,7 +93,7 @@ def configure_logging(settings):
 
 
 class RequestLoggingMiddleware:
-    """Keep correlation alive through sync endpoints and exception handling."""
+    """Keep request correlation; log HTTP failures without routine polling noise."""
 
     def __init__(self, app):
         self.app = app
@@ -105,6 +107,7 @@ class RequestLoggingMiddleware:
         correlation = incoming if re.fullmatch(r"[\w\-]{1,64}", incoming, re.ASCII) else uuid4().hex
         token = request_id.set(correlation)
         started, status = perf_counter(), 500
+        error_type = None
 
         async def send_response(message):
             nonlocal status
@@ -120,22 +123,26 @@ class RequestLoggingMiddleware:
         try:
             await self.app(scope, receive, send_response)
         except Exception as exc:
-            self.logger.error(
-                "http.request_failed", extra={"fields": {"error_type": type(exc).__name__}}
-            )
+            error_type = type(exc).__name__
             raise
         finally:
-            route = scope.get("route")
-            self.logger.log(
-                logging.ERROR if status >= 500 else logging.INFO,
-                "http.request_completed",
-                extra={
-                    "fields": {
+            try:
+                if error_type is not None or status >= 400:
+                    route = scope.get("route")
+                    fields = {
                         "method": scope["method"],
                         "route": getattr(route, "path", "unmatched"),
                         "status_code": status,
                         "duration_ms": round((perf_counter() - started) * 1000, 2),
                     }
-                },
-            )
-            request_id.reset(token)
+                    if error_type is not None:
+                        fields["error_type"] = error_type
+                    self.logger.log(
+                        logging.ERROR
+                        if error_type is not None or status >= 500
+                        else logging.WARNING,
+                        "http.request_failed",
+                        extra={"fields": fields},
+                    )
+            finally:
+                request_id.reset(token)

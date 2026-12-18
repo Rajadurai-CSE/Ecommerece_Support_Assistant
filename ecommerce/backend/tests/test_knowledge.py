@@ -1,5 +1,6 @@
 """Versioned policy evidence and scope checks on rollback-isolated PostgreSQL."""
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -11,9 +12,11 @@ from ecommerce_api.commerce.seed import demo_id
 from ecommerce_api.knowledge.models import PolicyChunk, PolicyDocument
 from ecommerce_api.knowledge.service import (
     ingest_document,
-    search_documents,
     seed_knowledge,
     split_sections,
+)
+from ecommerce_api.knowledge.service import (
+    search_documents_fts as search_documents,
 )
 
 
@@ -45,7 +48,79 @@ def test_seeding_is_idempotent_and_preserves_source_ids(pg_session: Session) -> 
     second = seed_knowledge(pg_session)
     assert first == second
     assert ids == set(pg_session.scalars(select(PolicyDocument.id)))
-    assert first["policy_documents"] >= 6 and first["policy_chunks"] >= 18
+    current = list(
+        pg_session.scalars(
+            select(PolicyDocument).where(
+                PolicyDocument.document_key.in_(
+                    [
+                        f"global:{name}"
+                        for name in ("shipping", "refunds", "returns", "sellers", "payments")
+                    ]
+                ),
+                PolicyDocument.effective_to.is_(None),
+            )
+        )
+    )
+    assert len(current) == 5
+    assert all(document.title.startswith("Still ") for document in current)
+
+
+def test_removed_support_policy_is_retired_but_remains_citable(pg_session: Session) -> None:
+    previous = pg_session.scalar(
+        select(PolicyDocument).where(
+            PolicyDocument.document_key == "global:support",
+            PolicyDocument.effective_to.is_(None),
+        )
+    )
+    if previous is None:
+        version = (
+            pg_session.scalar(
+                select(func.max(PolicyDocument.version)).where(
+                    PolicyDocument.document_key == "global:support"
+                )
+            )
+            or 0
+        )
+        content = "# Old support rules\n\n## Queue\nLegacy queueplatypus instructions."
+        previous = PolicyDocument(
+            id=uuid4(),
+            document_key="global:support",
+            version=version + 1,
+            title="Old support rules",
+            topic="general",
+            seller_id=None,
+            source_path="policies/support.md",
+            content=content,
+            content_hash=hashlib.sha256(content.encode()).hexdigest(),
+            effective_from=datetime.now(UTC) - timedelta(seconds=1),
+        )
+        pg_session.add(previous)
+        pg_session.flush()
+        pg_session.add(
+            PolicyChunk(
+                id=uuid4(),
+                document_id=previous.id,
+                chunk_index=0,
+                content=content,
+            )
+        )
+        pg_session.flush()
+    chunk_ids = set(
+        pg_session.scalars(select(PolicyChunk.id).where(PolicyChunk.document_id == previous.id))
+    )
+    seed_knowledge(pg_session)
+    assert previous.effective_to is not None
+    assert pg_session.get(PolicyDocument, previous.id) is previous
+    assert chunk_ids == set(
+        pg_session.scalars(select(PolicyChunk.id).where(PolicyChunk.document_id == previous.id))
+    )
+    assert all(
+        row["document_id"] != str(previous.id)
+        for row in search_documents(pg_session, "queueplatypus support ticket response")
+    )
+    retired_at = previous.effective_to
+    seed_knowledge(pg_session)
+    assert previous.effective_to == retired_at
 
 
 def test_search_returns_citable_return_policy_evidence(pg_session: Session) -> None:

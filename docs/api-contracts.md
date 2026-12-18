@@ -1,4 +1,4 @@
-# Integration contract for the remaining Phase 1 implementation
+# Still — Integration contract for the remaining Phase 1 implementation
 
 This contract is shared by the commerce, support, frontend, and AI implementation owners. Work remains local. Both backends run independently; all customer-facing support is relayed by e-commerce. Support exposes the public default-operator interface. No new authentication or database role provisioning is required.
 

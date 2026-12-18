@@ -113,3 +113,31 @@ def test_missing_key_is_logged_without_network(monkeypatch, tmp_path):
     with configure_logging(settings), pytest.raises(ModelUnavailable, match="model_not_configured"):
         ChatModel(settings).analyze("prompt", [], {})
     assert rows(path)[0]["error_code"] == "model_not_configured"
+
+
+def test_provider_prompt_and_escaped_output_are_redacted_before_logs(monkeypatch, tmp_path):
+    path = tmp_path / "payment.log"
+    seen = []
+    card = "4111111111111111"
+    escaped = "".join(f"\\u{ord(char):04x}" for char in card)
+
+    class Provider:
+        def __init__(self, **_kwargs):
+            pass
+
+        def invoke(self, messages):
+            seen.append(messages)
+            return SimpleNamespace(
+                content=(
+                    '{"route":"conversation","direct_response":"a@example.com card '
+                    + escaped
+                    + '"}'
+                )
+            )
+
+    monkeypatch.setattr(model_module, "ChatGoogleGenerativeAI", Provider)
+    with configure_logging(settings_for(path)):
+        result = ChatModel(settings_for(path)).analyze(f"a@example.com card {card}", [], {})
+    assert card not in str(seen) and "a@example.com" in str(seen)
+    assert card not in result.direct_response and "a@example.com" in result.direct_response
+    assert escaped not in path.read_text() and card not in path.read_text()

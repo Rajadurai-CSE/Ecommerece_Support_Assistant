@@ -1,22 +1,35 @@
 """Model-directed replies or tool plans, with verified evidence and support rules."""
 
+import logging
 import re
 from datetime import UTC, datetime
+from time import perf_counter
 from typing import TypedDict
 from uuid import UUID
 
+from ecommerce_guardrails import sanitize_value
 from fastapi import HTTPException
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy import select
 
+from ecommerce_api.ai.guardrails import AttackGuard, screen_passages
+from ecommerce_api.ai.memory import remember_case
 from ecommerce_api.ai.model import Analysis, ChatModel
 from ecommerce_api.ai.tools import AssistantTools
 from ecommerce_api.commerce.models import Order
+from ecommerce_api.knowledge.retrieval import terms
+
+logger = logging.getLogger(__name__)
 
 
 class WorkflowState(TypedDict, total=False):
     text: str
     history: list[dict]
+    current_message_id: str
+    conversation_summary: str
+    summarized_through_sequence: int
+    memory_scope: dict
+    case_state: dict
     plan: dict
     order: dict | None
     passages: list[dict]
@@ -43,9 +56,13 @@ UNKNOWN = (
 
 
 class AssistantWorkflow:
-    def __init__(self, tools: AssistantTools, model: ChatModel):
+    def __init__(
+        self, tools: AssistantTools, model: ChatModel, *, guard: AttackGuard | None = None
+    ):
         self.tools = tools
         self.model = model
+        # process_turn always supplies a guard. Isolated business-rule tests may omit it.
+        self.guard = guard
 
     def analyze(self, state: WorkflowState) -> dict:
         plan = self.model.analyze(
@@ -58,6 +75,8 @@ class AssistantWorkflow:
                 "escalation_choice": self.tools.conversation.get("escalation_choice"),
                 "pending_check": state.get("pending_check"),
                 "pending_item_name": state.get("pending_item_name"),
+                "conversation_summary": state.get("conversation_summary", ""),
+                "case_state": state.get("case_state", {}),
             },
         )
         if plan.route == "conversation":
@@ -72,6 +91,7 @@ class AssistantWorkflow:
         ):
             plan.issue_type = self.tools.conversation.get("issue_type") or "other"
         if state.get("pending_check") in {"delivery_checks", "missing_item_checks"}:
+            # What is this doing here
             confirmation = re.sub(r"[^a-z ]", "", state["text"].lower()).strip()
             if confirmation in {"yes", "yes i have", "already checked", "i checked", "confirmed"}:
                 plan.checks_confirmed = True
@@ -82,6 +102,7 @@ class AssistantWorkflow:
         return {"plan": plan.model_dump()}
 
     def gather(self, state: WorkflowState) -> dict:
+        # Why this if condition
         if state.get("answer"):
             return {}
         plan = Analysis.model_validate(state["plan"])
@@ -120,6 +141,8 @@ class AssistantWorkflow:
                         )
                     }
                 selected = str(matched.id)
+
+            # When this case works
             if selected is None and len(orders) == 1:
                 selected = str(orders[0].id)
             if selected is None:
@@ -142,9 +165,16 @@ class AssistantWorkflow:
                     )
                 }
         if "fetch_documents" in plan.tools or plan.issue_type == "policy_question":
-            update["passages"] = self.tools.fetch_documents(
-                plan.document_query or state["text"], plan.document_topic
-            )
+            # Preserve the complete question. The planner can add context for
+            # follow-ups such as "and footwear?", rather than replacing the text.
+            query = state["text"]
+            # A shorter restatement adds no context and can distort reranker scores.
+            # Append only context that contributes terms absent from this question.
+            if plan.document_query and set(terms(plan.document_query)) - set(terms(query)):
+                query += "\nContext from conversation: " + plan.document_query
+            update["passages"] = self.tools.fetch_documents(query, plan.document_topic)
+            if self.guard is not None:
+                update["passages"] = screen_passages(self.guard, update["passages"])
         return {**update, "tool_steps": self.tools.steps}
 
     def _offer(self, order_id: str | None, issue: str) -> None:
@@ -211,6 +241,7 @@ class AssistantWorkflow:
         late_shipments = [
             row for row in (order or {}).get("shipments", []) if row["delivery_overdue"]
         ]
+        # Why are we not looping through order
         delivery_missed = bool(order and (order["delivery_overdue"] or late_shipments))
         if issue == "other" and conversation.get("ticket_id") and existing_issue:
             issue = existing_issue
@@ -349,6 +380,18 @@ class AssistantWorkflow:
 
     def respond(self, state: WorkflowState) -> dict:
         if state.get("handed_off") or state.get("answer"):
+            logger.info(
+                "ai.answer_skipped",
+                extra={
+                    "fields": {
+                        "conversation_id": self.tools.conversation.get("id"),
+                        "message_id": state.get("current_message_id"),
+                        "reason": "human_handoff"
+                        if state.get("handed_off")
+                        else "backend_answer_ready",
+                    }
+                },
+            )
             return {"tool_steps": self.tools.steps}
         passages = state.get("passages", [])
         evidence = {
@@ -356,17 +399,49 @@ class AssistantWorkflow:
             "conversation_issue": self.tools.conversation.get("issue_type"),
         }
         if not state.get("order") and not passages:
+            logger.info(
+                "ai.answer_skipped",
+                extra={
+                    "fields": {
+                        "conversation_id": self.tools.conversation.get("id"),
+                        "message_id": state.get("current_message_id"),
+                        "reason": "no_verified_evidence",
+                    }
+                },
+            )
             self._offer(
                 self.tools.conversation.get("order_id"),
                 self.tools.conversation.get("issue_type") or "other",
             )
             return {"answer": UNKNOWN, "citations": [], "tool_steps": self.tools.steps}
-        result = self.model.answer(state["text"], state["history"], evidence, passages)
+        result = self.model.answer(
+            state["text"],
+            state["history"],
+            evidence,
+            passages,
+            {
+                "summary": state.get("conversation_summary", ""),
+                "case_state": state.get("case_state", {}),
+            },
+        )
         sources = {str(row["chunk_id"]): row for row in passages}
         cited = [sources[key] for key in dict.fromkeys(result.cited_chunk_ids) if key in sources]
         policy_question = state["plan"].get("issue_type") == "policy_question"
         citations_valid = all(key in sources for key in result.cited_chunk_ids)
         supported = result.supported and citations_valid and (not policy_question or bool(cited))
+        logger.info(
+            "ai.answer_validated",
+            extra={
+                "fields": {
+                    "conversation_id": self.tools.conversation.get("id"),
+                    "message_id": state.get("current_message_id"),
+                    "model_supported": result.supported,
+                    "citations_valid": citations_valid,
+                    "supported": supported,
+                    "cited_chunk_ids": [str(row["chunk_id"]) for row in cited],
+                }
+            },
+        )
         if not supported:
             self._offer(
                 self.tools.conversation.get("order_id"),
@@ -386,17 +461,74 @@ class AssistantWorkflow:
             "tool_steps": self.tools.steps,
         }
 
+    def remember(self, state: WorkflowState) -> dict:
+        return remember_case(state, self.tools.conversation)
+
     def graph(self, checkpointer=None):
         builder = StateGraph(WorkflowState)
-        for name in ("analyze", "gather", "act", "respond"):
-            builder.add_node(name, getattr(self, name))
+
+        def safe_node(name, node):
+            def invoke(state):
+                started = perf_counter()
+                fields = {
+                    "conversation_id": self.tools.conversation.get("id"),
+                    "message_id": state.get("current_message_id"),
+                    "stage": name,
+                }
+                logger.info("ai.stage_started", extra={"fields": fields})
+                before = len(self.tools.steps)
+                try:
+                    update = sanitize_value(node(state))
+                except Exception as exc:
+                    logger.warning(
+                        "ai.stage_failed",
+                        extra={
+                            "fields": {
+                                **fields,
+                                "error_type": type(exc).__name__,
+                                "duration_ms": round((perf_counter() - started) * 1000, 2),
+                            }
+                        },
+                    )
+                    raise
+                current = {**state, **update}
+                plan = current.get("plan", {})
+                logger.info(
+                    "ai.stage_completed",
+                    extra={
+                        "fields": {
+                            **fields,
+                            "duration_ms": round((perf_counter() - started) * 1000, 2),
+                            "route": plan.get("route"),
+                            "issue_type": plan.get("issue_type"),
+                            "selected_tools": plan.get("tools", []),
+                            "executed_tools": [
+                                step.get("tool") for step in self.tools.steps[before:]
+                            ],
+                            "order_loaded": bool(current.get("order")),
+                            "passage_count": len(current.get("passages", [])),
+                            "answer_ready": bool(current.get("answer")),
+                            "citation_count": len(current.get("citations", [])),
+                            "handed_off": bool(current.get("handed_off")),
+                            "pending_check": current.get("pending_check"),
+                        }
+                    },
+                )
+                return update
+
+            return invoke
+
+        for name in ("analyze", "gather", "act", "respond", "remember"):
+            # Sanitize every update *before* LangGraph persists node checkpoints.
+            builder.add_node(name, safe_node(name, getattr(self, name)))
         builder.add_edge(START, "analyze")
         builder.add_conditional_edges(
             "analyze",
             lambda state: state["plan"]["route"],
-            {"conversation": END, "support": "gather"},
+            {"conversation": "remember", "support": "gather"},
         )
         builder.add_edge("gather", "act")
         builder.add_edge("act", "respond")
-        builder.add_edge("respond", END)
+        builder.add_edge("respond", "remember")
+        builder.add_edge("remember", END)
         return builder.compile(checkpointer=checkpointer)

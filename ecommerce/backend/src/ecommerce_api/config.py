@@ -37,6 +37,29 @@ class Settings(BaseSettings):
     )
     llm_model: str = "gemini-3.5-flash-lite"
     llm_timeout_seconds: int = Field(default=45, ge=5, le=120)
+    memory_history_tokens: int = Field(default=2400, ge=128, le=32000)
+    memory_summary_tokens: int = Field(default=500, ge=64, le=2000)
+    memory_summary_input_tokens: int = Field(default=6000, ge=2048, le=32000)
+    llm_input_token_budget: int = Field(default=24000, ge=2048, le=128000)
+    # Opt in only for local debugging: summaries and item names can contain customer data.
+    memory_log_contents: bool = False
+    prompt_guard_model: str = "meta-llama/Llama-Prompt-Guard-2-22M"
+    prompt_guard_revision: str = "11614a155199674a0a95e6602d6ab0417b790ed0"
+    prompt_guard_cache_dir: str = ".cache/huggingface"
+    prompt_guard_threshold: float = Field(default=0.5, gt=0, lt=1)
+    retrieval_mode: Literal["hybrid", "fts"] = "hybrid"
+    # Model topic labels are hints by default, not hard retrieval boundaries.
+    retrieval_filter_topic: bool = False
+    retrieval_embedding_model: str = "sentence-transformers/multi-qa-MiniLM-L6-cos-v1"
+    retrieval_embedding_revision: str = "b207367332321f8e44f96e224ef15bc607f4dbf0"
+    retrieval_reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    retrieval_reranker_revision: str = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
+    retrieval_cache_dir: str = ".cache/huggingface"
+    retrieval_candidates: int = Field(default=8, ge=1, le=30)
+    retrieval_rerank_candidates: int = Field(default=10, ge=1, le=30)
+    # Raw cross-encoder logit, not a calibrated probability or a security score.
+    # Current-policy smoke checks include relevant negative logits (see docs/retrieval.md).
+    retrieval_min_score: float = Field(default=-3.5, allow_inf_nan=False)
 
     @property
     def log_model_responses(self) -> bool:

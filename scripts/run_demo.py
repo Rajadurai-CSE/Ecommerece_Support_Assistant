@@ -113,6 +113,7 @@ def main() -> int:
                     sys.executable,
                     "-m",
                     "uvicorn",
+                    "--no-access-log",
                     f"{project}_api.main:app",
                     "--host",
                     HOST,

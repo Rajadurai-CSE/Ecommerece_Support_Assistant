@@ -9,7 +9,7 @@ dev = [
 required-version = ">=0.9"
 
 [tool.uv.workspace]
-members = ["ecommerce/backend", "support/backend"]
+members = ["ecommerce/backend", "support/backend", "packages/guardrails"]
 
 [tool.pytest.ini_options]
 testpaths = ["ecommerce/backend/tests", "support/backend/tests", "tests"]

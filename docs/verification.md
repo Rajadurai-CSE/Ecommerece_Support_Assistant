@@ -1,4 +1,15 @@
-# Phase 1 verification — November 9, 2026
+# Still — Phase 1 verification — November 9, 2026
+
+The original integration results below describe a historical checkpoint. The later [Still policy rewrite](policies.md) replaces the former six-source corpus with five customer policy sources; its checks are recorded separately here.
+
+## Still policy rewrite — 2026-12-05
+
+- Local PostgreSQL contains five current policy sources and 34 current chunks. Source hashes match the files, and all 34 embeddings match their current chunk inputs. The longest passage is 852 characters, below the 2,000-character cap.
+- The old support source is retired from current retrieval. Its historical document and chunks remain available for saved citations. Re-ingestion and retirement are idempotent.
+- All 33 targeted chunking, PostgreSQL knowledge and hybrid-search checks passed outside the Windows sandbox. The sandbox initially blocked PostgreSQL access and native FAISS DLL initialisation.
+- The full Python regression run recorded 224 passes, five optional skips and two failures expecting the old API titles. Both assertions were changed to the Still titles and passed on the targeted rerun (2/2). No application behaviour failure remained from that run.
+- All 19 JavaScript provider-schema and decision-consistency checks passed. Python lint, checkout JavaScript syntax and whitespace checks passed.
+- The local index was explicitly refreshed using cached retrieval weights. No Gemini request, new model download, payment processing or seller-data integration was performed. Earlier model scores and evaluation inputs were preserved rather than relabelled for the new corpus.
 
 The local implementation is complete. These results distinguish controlled workflow tests from calls to the actual model provider.
 
@@ -28,7 +39,7 @@ The launcher started both APIs on temporary ports, passed both health checks, ha
 
 ## Browser and real HTTP checks
 
-Verified the storefront catalog, product details/reviews/seller ratings, fictional address/payment selection, a successful persisted checkout, and order history. Greetings answered without a model call.
+Verified the storefront catalog, product details/reviews/seller ratings, sample address/payment selection, a successful persisted checkout, and order history. Greetings answered without a model call.
 
 Verified that a human request locks customer input, expiry persists the same follow-up case, manual review is distinct from live assignment, public operator updates reach the original widget, another active live session prevents a second assignment, resolving closes a case, and customer Follow up reopens the same ticket and history. The timeout was shortened only in the temporary test server; the application default remains 180 seconds.
 

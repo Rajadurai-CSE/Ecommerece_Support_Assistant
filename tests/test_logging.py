@@ -6,6 +6,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import HTTPException, Response
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -27,7 +28,7 @@ def read_logs(path):
 def test_requests_are_correlated_without_logging_payload_or_query(service, tmp_path):
     settings_type, create_app, logs = service
     path = tmp_path / "requests.log"
-    settings = settings_type(environment="test", log_file=str(path))
+    settings = settings_type(environment="test", log_file=str(path), log_level="DEBUG")
     app = create_app(settings)
 
     @app.get("/logging-test/{item_id}")
@@ -54,17 +55,58 @@ def test_requests_are_correlated_without_logging_payload_or_query(service, tmp_p
         assert len(generated.headers["X-Request-ID"]) == 32
 
     rows = read_logs(path)
-    completed = [row for row in rows if row["message"] == "http.request_completed"]
-    assert len(completed) == 3
+    assert not any(row["message"].startswith("http.request_") for row in rows)
     assert {row["request_id"] for row in rows if row["message"] == "endpoint.test"} == {
         "first-request",
         "second-request",
     }
-    assert completed[0]["route"] == "/logging-test/{item_id}"
-    assert all(row["status_code"] == 200 and row["duration_ms"] >= 0 for row in completed)
     assert "private-value" not in path.read_text()
     assert "private-query" not in path.read_text()
     assert logs.request_id.get() == "-"
+
+
+@pytest.mark.parametrize("status", [200, 201, 204, 304])
+def test_successful_requests_are_silent_even_in_debug(service, tmp_path, status):
+    settings_type, create_app, _ = service
+    path = tmp_path / "success.log"
+    app = create_app(settings_type(environment="test", log_file=str(path), log_level="DEBUG"))
+
+    @app.get("/logging-poll")
+    def poll():
+        return Response(status_code=status)
+
+    with TestClient(app) as client:
+        for _ in range(3):
+            response = client.get("/logging-poll")
+            assert response.status_code == status
+            assert response.headers["X-Request-ID"]
+    assert not any(row["message"].startswith("http.request_") for row in read_logs(path))
+
+
+@pytest.mark.parametrize("status,level", [(404, "WARNING"), (503, "ERROR")])
+def test_http_failures_retain_status_route_timing_and_correlation(service, tmp_path, status, level):
+    settings_type, create_app, _ = service
+    path = tmp_path / "failure.log"
+    app = create_app(settings_type(environment="test", log_file=str(path), log_level="WARNING"))
+
+    @app.get("/logging-failure/{item_id}")
+    def fail(item_id: str):
+        raise HTTPException(status_code=status, detail="private-detail")
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/logging-failure/private-id?key=private-query", headers={"X-Request-ID": "failed-poll"}
+        )
+    assert response.status_code == status
+    failures = [row for row in read_logs(path) if row["message"] == "http.request_failed"]
+    assert len(failures) == 1
+    event = failures[0]
+    assert event["level"] == level and event["status_code"] == status
+    assert event["route"] == "/logging-failure/{item_id}" and event["duration_ms"] >= 0
+    assert event["request_id"] == response.headers["X-Request-ID"] == "failed-poll"
+    assert all(
+        value not in path.read_text() for value in ("private-detail", "private-id", "private-query")
+    )
 
 
 def test_logs_rotate_redact_and_restore_handlers(service, tmp_path):
@@ -116,7 +158,10 @@ def test_unhandled_errors_log_a_safe_category(service, tmp_path):
         assert client.get("/logging-error", headers={"X-Request-ID": "error-id"}).status_code == 500
     rows = read_logs(path)
     error = next(row for row in rows if row["message"] == "http.request_failed")
+    assert len([row for row in rows if row["message"] == "http.request_failed"]) == 1
     assert error["error_type"] == "RuntimeError" and error["request_id"] == "error-id"
+    assert error["level"] == "ERROR" and error["status_code"] == 500
+    assert error["route"] == "/logging-error" and error["duration_ms"] >= 0
     assert "sensitive-request-data" not in path.read_text()
 
 

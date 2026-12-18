@@ -1,6 +1,6 @@
-# Local portfolio demo guide
+# Still — Local portfolio demo guide
 
-Demonstrate grounded support actions and the customer-to-human lifecycle using two tabs: storefront on port 8000 and operator workspace on port 8001. All commerce/carrier/profile data is fictional.
+Demonstrate grounded support actions and the customer-to-human lifecycle using two tabs: storefront on port 8000 and operator workspace on port 8001. All commerce/carrier/profile data is sample.
 
 ## Prepare and start
 
@@ -19,7 +19,7 @@ Open [the storefront](http://127.0.0.1:8000/) and [support workspace](http://127
 ## Storefront walkthrough
 
 1. Choose Aarav. Browse the catalog, filter/sort, and open a product to see reviews and seller ratings.
-2. Add a product, choose a fictional saved address/payment method, and place an order. Show the persisted order and purchase-time snapshots. No money is charged or carrier scan invented.
+2. Add a product, choose a sample saved address/payment method, and place an order. Show the persisted order and purchase-time snapshots. No money is charged or carrier scan invented.
 3. Inspect seeded orders with shipments/refunds. Switch to Maya to show customer-scoped orders and a separate bag.
 4. Return to Aarav and open Ask STILL. All AI/human support stays inside this widget.
 

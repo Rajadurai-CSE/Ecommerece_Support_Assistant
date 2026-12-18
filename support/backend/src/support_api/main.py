@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -59,10 +60,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.info("service.stopped")
 
     application = FastAPI(
-        title="Support API",
+        title="Still Support API",
         version=__version__,
         description=(
-            "Public fictional support workspace: manual ticket claims, one live conversation, "
+            "Still support workspace: manual ticket claims, one live conversation, "
             "customer conversation history, asynchronous updates, and notifications. "
             "No operator login."
         ),
@@ -71,6 +72,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(router)
     application.include_router(support_router)
     application.add_middleware(RequestLoggingMiddleware)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": [
+                    {"type": error["type"], "loc": error["loc"], "msg": error["msg"]}
+                    for error in exc.errors()
+                ]
+            },
+        )
 
     @application.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:

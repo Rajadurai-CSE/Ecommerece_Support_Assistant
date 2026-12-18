@@ -1,17 +1,48 @@
-# Refund status and follow-up policy
+# Still Refunds
+
+## When a refund is considered
+
+A refund may follow an approved return, a confirmed missing or incorrect item, a delivery investigation or another order adjustment confirmed by Still customer care. Reporting a problem does not automatically approve a refund. An item returned for a change of mind is reviewed for identity, completeness and condition before its resolution is confirmed.
+
+If a refund has already been arranged, its amount, status and promised completion date appear in the order's refund details. A conversation, return request or support ticket alone is not a refund confirmation. For information about eligible products and return conditions, see Still's Returns and Replacements policy.
+
+## Refund amount
+
+The refund is based on the amount paid for the approved item or adjustment, rather than its current selling price. A partial order refund covers only the approved items and quantities. An order discount is allocated to the affected items; it does not turn into a cash payment above the amount originally paid.
+
+Original delivery charges and any agreed return transport charges are considered separately. A full delivery-charge refund is not automatic when only part of an order is returned. Any deduction or charge must be explained before the resolution is accepted. Still does not publish an automatic inconvenience payment or compensation amount.
+
+## Refund method
+
+An approved refund is associated with the payment method recorded for the order. A refund cannot be redirected to another person's account through support chat. If the original method cannot be used, customer care must review the available resolution rather than requesting new financial credentials in a message.
+
+For the payment arrangements currently available at Still, see the Payments policy. A refund record does not by itself establish a bank credit or a real-money transfer.
+
+## Refund status
+
+| Status | What it means |
+| --- | --- |
+| Pending | A refund record exists, but completion has not been recorded |
+| Processing | The refund is in progress and is not yet recorded as completed |
+| Completed | Still's order records show the refund as completed |
+| Failed | The recorded refund attempt was unsuccessful and needs review |
+
+A completed status describes the order record. If you cannot reconcile it with the outcome you expected, contact customer care with the order number, refund amount and relevant dates. Do not share a full card number, CVV, PIN, password or one-time password.
 
 ## Pending refunds and deadlines
 
-Read the refund amount, status, request time, and promised completion date from the selected order's refund record. Pending and processing refunds have not been recorded as completed. There is no universal additional refund-completion period in this document. Use the stored promised date exactly; if it is absent, say that the completion deadline is unavailable. Do not invent a new 24-hour or 48-hour promise.
+Your refund's promised completion date, when available, is shown in the refund details. Timings may differ between cases. This policy does not add a universal number of days to every refund or start a new waiting period each time you contact customer care.
 
-## Refund promises that have passed
+If no promised date is available, customer care can help clarify the case; an estimated completion date cannot be confirmed from the status alone. A delivery date, return collection date and refund completion date describe different events.
 
-When a pending or processing refund has passed its verified promised completion date, automatically create a support ticket or reuse the existing case for the same refund issue. Tell the customer the actual ticket status. A newly submitted ticket is not automatically being reviewed. Refund investigation is a support action; the assistant cannot issue money, authorize a refund, or modify the source refund record.
+## An overdue refund
 
-## Completed or failed refund records
+Contact Still customer care if a pending or processing refund has passed its promised completion date. Keep your order number and any existing support reference handy. The issue can be investigated under the existing case so that its history is retained.
 
-A completed refund record means the source system recorded completion. It does not prove that the customer's bank balance has updated. If the customer disputes receipt, explain this limitation and arrange human support rather than falsely describing a completed refund as pending. A failed refund is not a successful payment and needs support investigation. Do not guarantee bank-processing times or infer a bank transaction that is absent from the source records.
+Opening an investigation does not complete the refund or replace the original promised date. You can ask for human assistance if you need further help. Any confirmed update will be available in your order or support conversation; an investigation does not guarantee a new completion date.
 
-## Refund information not covered
+## Failed refunds and disputed completion
 
-This policy does not specify international refund rules, bank-specific schedules, partial-refund eligibility, or an automatic entitlement to compensation. Answer only the documented policy or verified refund facts. Ask for clarification or acknowledge missing information when the customer's requested detail is not available.
+A failed refund needs review and is not a successful refund. If a refund is marked completed but you believe the outcome is incorrect, explain the discrepancy to customer care. The completed record remains part of the case history while the discrepancy is investigated.
+
+Still customer care will not ask you to pay a fee, scan a payment QR code, share an OTP or install remote-access software to receive a refund. Please report suspicious refund requests through your existing Still support conversation.

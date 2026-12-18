@@ -4,9 +4,22 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from ecommerce_guardrails import redact_payment, sanitize_input
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+)
 
-Content = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+Content = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=8000),
+    BeforeValidator(sanitize_input),
+    AfterValidator(redact_payment),
+]
 Issue = Literal[
     "order_status",
     "policy_question",
@@ -111,7 +124,12 @@ class TicketCreate(BaseModel):
     shipment_id: UUID | None = None
     order_item_id: UUID | None = None
     refund_id: UUID | None = None
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    title: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+        BeforeValidator(sanitize_input),
+        AfterValidator(redact_payment),
+    ]
     description: Content
     operation_key: UUID
     response_due_at: datetime | None = None

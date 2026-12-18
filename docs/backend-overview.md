@@ -1,4 +1,4 @@
-# Backend architecture overview
+# Still — Backend architecture overview
 
 Status: Phase 1 implemented: storefront/checkout, public operator workspace, PostgreSQL support workflows, simple policy RAG, and LangGraph integration. Final verification is recorded in [MODULES.md](../MODULES.md); current commands are in [README.md](../README.md). No intermediate review gate remains. Role restrictions are not claimed because optional provisioning was declined. Deployment remains future work.
 
@@ -53,7 +53,7 @@ Cross-project arrows are HTTP API calls. Neither project reads or writes the oth
 | E-commerce backend | Support backend |
 | --- | --- |
 | Catalog, reviews, seller ratings, demo customers | Public operator queue with the default identity |
-| Dummy address/payment selection and checkout | Ticket creation/reuse/reopening and event history |
+| Saved address/dummy payment selection and checkout | Ticket creation/reuse/reopening and event history |
 | Orders, shipment history, refunds | Authoritative conversation history and customer-input mode |
 | Customer chat and support API gateway | Manual review claims and one live-conversation slot |
 | LangGraph, model integration, four tools | Waiting deadline and read-only follow-up state |
@@ -78,7 +78,7 @@ Backend manifests and root `uv.lock` record dependencies and resolved versions. 
 | Model integration | LangChain `ChatGoogleGenerativeAI` | Pydantic-validated JSON plans/answers, not provider-native tool calling |
 | Chat model | Google-hosted `gemma-4-31b-it` by default | Configurable; a live planner request verified, account quotas still apply |
 | Workflow persistence | `langgraph-checkpoint-postgres` | Commerce-owned checkpoints, separate from support's public messages |
-| Policy retrieval | Native PostgreSQL English full-text search | Versioned sources, section chunks, citations; no embeddings/vector extension |
+| Policy retrieval | BM25 + CPU FAISS, RRF and MiniLM reranking | Bounded chunks and citations; PostgreSQL persists ordinary embedding arrays; no server extension |
 | Customer/operator updates | Polling saved state | Complete small-demo conversations and sequenced notifications; no model calls |
 | Waiting timer | Persisted support deadline | 180-second configurable default, expiry evaluated on reads/actions |
 | Evaluation/diagnostics | pytest, ai_runs, scenario fixtures | Tool steps, timing, usage/error categories, retry/concurrency checks |
@@ -134,7 +134,7 @@ Human mode bypasses the model. Customer messages go from e-commerce to the suppo
 | Tool | Destination | Nature |
 | --- | --- | --- |
 | View order details | E-commerce service; related ticket context via support client | Structured read |
-| Fetch documents | E-commerce policy retrieval component | Versioned source sections ranked through native PostgreSQL full-text search |
+| Fetch documents | E-commerce policy retrieval component | Applicable versioned chunks searched through BM25/FAISS and cross-encoder reranking |
 | Create support ticket | Support API | Validated create/reuse/reopen action |
 | Connect to human | Support API | Queue request, persist deadline, lock input; manual assignment later |
 
@@ -155,7 +155,7 @@ The model proposes a validated JSON plan, interprets language, and drafts eviden
 
 ## 7. Next phase
 
-Initial RAG uses six authored Markdown sources, versioned section chunks, native PostgreSQL full-text ranking, and source citations. It has no embedding model or pgvector requirement. Semantic retrieval remains an optional measured enhancement.
+RAG uses six authored Markdown sources, versioned chunks capped at 2,000 characters, BM25/FAISS hybrid search and MiniLM reranking. PostgreSQL persists embeddings as ordinary arrays; pgvector is unnecessary. The original FTS implementation remains an explicit baseline. See [retrieval setup and measured limitations](retrieval.md).
 
 Future work includes product recommendation/review understanding, hosted deployment and Supabase data transfer, authentication, production roles, and background workers if needed. Model availability/quota is account-specific; a verified planner invocation does not establish unlimited answer-generation quota. The implemented live-wait default is 180 seconds.
 

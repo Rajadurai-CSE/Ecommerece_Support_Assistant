@@ -20,7 +20,7 @@ from ecommerce_api.commerce.models import (
 )
 from ecommerce_api.commerce.schemas import CheckoutRequest, OrderDetail
 
-# This is the fictional store's checkout commitment, not a carrier-derived tracking estimate.
+# Still's standard checkout commitment; existing parcel-specific promises take precedence.
 DEMO_DELIVERY_DAYS = 5
 
 

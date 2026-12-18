@@ -10,6 +10,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from sqlalchemy import select
 
 from ecommerce_api.ai import routes, service, tools
+from ecommerce_api.ai.guardrails import Screening
 from ecommerce_api.ai.model import Analysis, GroundedAnswer, ModelUnavailable
 from ecommerce_api.ai.models import AiRun
 from ecommerce_api.ai.tools import AssistantTools
@@ -124,6 +125,14 @@ class FakeSupport:
 @pytest.fixture
 def memory_checkpoints(monkeypatch):
     saver = MemorySaver()
+    # These are business-flow tests, not a detector accuracy evaluation.
+    monkeypatch.setattr(
+        service,
+        "get_guard",
+        lambda _settings: SimpleNamespace(
+            screen=lambda *_args, **_kwargs: Screening(False, 0.0, 1)
+        ),
+    )
 
     @contextmanager
     def store(_settings):

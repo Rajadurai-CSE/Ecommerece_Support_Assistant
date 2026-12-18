@@ -1,11 +1,11 @@
-# Module 2: PostgreSQL commerce records and read APIs
+# Still — Module 2: PostgreSQL commerce records and read APIs
 
 This module implements the commerce database and source-data reads. The customer storefront is M03; tickets, conversations, and human support storage are M04; model/RAG integration is later. No support tables or vector extension are created by M02.
 
 ## What exists
 
 - The 12 commerce tables described in the schema plan, with a frozen Alembic revision `0001_commerce` and `commerce.alembic_version`.
-- UUID keys, purchase snapshots, integer minor-unit prices, timezone-aware timestamps, source reviews, seller ratings, and fictional checkout profiles.
+- UUID keys, purchase snapshots, integer minor-unit prices, timezone-aware timestamps, source reviews, seller ratings, and sample checkout profiles.
 - Database checks for valid status/rating/currency/amount values, one default profile per customer, and same-customer address/payment selection.
 - Composite foreign keys preventing parcel allocations and item refunds from referencing a line from a different order.
 - Import-time transactional checks for order totals, overallocated quantities, excessive refunds, false verified reviews, and contradictory tracking summaries.
@@ -62,8 +62,8 @@ Open [Swagger docs](http://127.0.0.1:8000/docs). The explicit `--env-file` matte
 | `GET /api/v1/health` | Process liveness; does not claim database readiness |
 | `GET /api/v1/ready` | PostgreSQL connectivity and expected migration/schema state |
 | `GET /api/v1/customers` | Choose DEMO-001 or DEMO-002 and copy its UUID |
-| `GET /api/v1/customers/{id}` | Read a fictional identity |
-| `GET /api/v1/customers/{id}/addresses` | Saved fictional addresses |
+| `GET /api/v1/customers/{id}` | Read a sample identity |
+| `GET /api/v1/customers/{id}/addresses` | Saved sample addresses |
 | `GET /api/v1/customers/{id}/payment-methods` | Display-only payment profiles |
 | `GET /api/v1/sellers` | Seller score/rater count, including an unrated seller |
 | `GET /api/v1/products` | Catalog, category/color/fit filters, derived review totals/averages |
@@ -72,7 +72,7 @@ Open [Swagger docs](http://127.0.0.1:8000/docs). The explicit `--env-file` matte
 | `GET /api/v1/customers/{id}/orders` | Paginated orders for that customer |
 | `GET /api/v1/customers/{id}/orders/{order_id}` | Purchase snapshots, items, allocated parcels, ordered tracking events, refunds, and factual overdue flags |
 
-List endpoints support `limit` (1–100) and `offset` (nonnegative). Saved profile lists are small per-customer lists. Product reviews do not disclose their purchase-line/order identifiers. Money is integer minor units; the fictional seed currency is INR (149900 means INR 1,499.00). Product opinions and seller-service ratings are separate.
+List endpoints support `limit` (1–100) and `offset` (nonnegative). Saved profile lists are small per-customer lists. Product reviews do not disclose their purchase-line/order identifiers. Money is integer minor units; the sample seed currency is INR (149900 means INR 1,499.00). Product opinions and seller-service ratings are separate.
 
 Missing or wrong-customer records return 404; malformed identifiers/query values return 422. An unavailable/unconfigured database returns a safe 503 response without raw connection/SQL details. `ready` can be 503 while process `health` remains 200.
 
@@ -104,7 +104,7 @@ Totals: 2 customers, 3 addresses, 3 payment profiles, 3 sellers, 6 products, 8 o
 - `ecommerce_api/commerce/repository.py`: batched order records and catalog/review queries.
 - `ecommerce_api/commerce/service.py`: owner checks, read assembly, deadline calculations.
 - `ecommerce_api/commerce/routes.py`: bounded HTTP reads and demo profile lists.
-- `ecommerce_api/commerce/seed.py` / `integrity.py`: repeatable fictional imports and cross-row validation.
+- `ecommerce_api/commerce/seed.py` / `integrity.py`: repeatable sample imports and cross-row validation.
 - `ecommerce_api/cli.py`: explicit maintenance commands.
 - `ecommerce/backend/migrations/`: frozen schema revision, not ORM create_all at startup.
 

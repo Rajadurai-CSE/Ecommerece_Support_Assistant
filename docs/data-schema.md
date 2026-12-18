@@ -1,6 +1,6 @@
-# Implemented database overview
+# Still — Implemented database overview
 
-Phase 1 uses PostgreSQL with **15 commerce-owned application tables** and **7 support-owned application tables**. The commerce total includes the three AI/retrieval tables. Four additional LangGraph framework tables and each application's Alembic version table are infrastructure, excluded from the 22 application-table count.
+The current schema uses PostgreSQL with **16 commerce-owned application tables** and **7 support-owned application tables**. The commerce total includes four AI/retrieval tables after migration `0004_hybrid`. Four additional LangGraph framework tables and each application's Alembic version table are infrastructure, excluded from the 23 application-table count.
 
 This replaces the earlier field-planning draft. Actual [commerce models](../ecommerce/backend/src/ecommerce_api/commerce/models.py), [knowledge models](../ecommerce/backend/src/ecommerce_api/knowledge/models.py), [AI models](../ecommerce/backend/src/ecommerce_api/ai/models.py), [support models](../support/backend/src/support_api/models.py), and migrations are authoritative for fields/constraints. [API contracts](api-contracts.md) define public response shapes.
 
@@ -25,13 +25,14 @@ erDiagram
     orders ||--o{ refunds : tracks
     order_items |o--o{ refunds : may_reference
     policy_documents ||--|{ policy_chunks : contains
+    policy_chunks ||--o{ policy_chunk_embeddings : embeds
 ```
 
 | Table in `commerce` | Purpose |
 | --- | --- |
-| `customers` | Fictional customer identity, USID, display name; selected in the storefront without authentication. |
-| `customer_addresses` | Saved dummy addresses, labels/default choice, recipient and location details. |
-| `customer_payment_methods` | Display-only payment profiles, fictional last four digits/expiry or cash-on-delivery. No actual card number/CVV/payment execution. |
+| `customers` | Sample customer identity, USID, display name; selected in the storefront without authentication. |
+| `customer_addresses` | Saved sample addresses, labels/default choice, recipient and location details. |
+| `customer_payment_methods` | Display-only payment profiles, dummy last four digits/expiry or cash-on-delivery. No actual card number/CVV/payment execution. |
 | `sellers` | Seller identity, aggregate rating and number of ratings; unrated sellers remain distinguishable. |
 | `products` | Catalog SKU, seller, category, description, integer price/currency, active flag, structured attributes such as color/fit/size/material. |
 | `product_reviews` | Customer/product-linked stars and review text; optional purchased-line reference establishes verified-purchase provenance. Product rating summaries derive from these reviews. |
@@ -42,7 +43,8 @@ erDiagram
 | `shipment_events` | Ordered carrier/source events with time, description, and location. |
 | `refunds` | Owned order/optional line, amount, pending/processing/completed/failed status, verified promise/completion times, reference. Read-only to AI. |
 | `policy_documents` | Full authored source, key/title/topic, hash/version, effective interval, optional seller scope, source path. Changed sources append a version rather than overwrite history. |
-| `policy_chunks` | Authored-section passages, source/chunk identifiers, generated English `tsvector`, GIN full-text index. No embedding/vector column. |
+| `policy_chunks` | Passages capped at 2,000 characters on ingestion, source/chunk identifiers, section/subchunk indexes and heading path. Retains generated English `tsvector` and GIN index for the FTS baseline. |
+| `policy_chunk_embeddings` | Durable 384-dimensional `REAL[]` embeddings with model/revision/preprocessing identity and exact input hash. FAISS performs similarity search in memory. |
 | `ai_runs` | Input/conversation references, provider/model/workflow version, outcome/timing, tool steps, token counters, and safe error category. References to support records are external UUIDs. |
 
 Source product/profile rows can change later without rewriting saved purchase snapshots. Reviews and seller ratings prepare Phase 2 product understanding; no AI recommendation/review-analysis workflow is claimed in Phase 1.
@@ -85,8 +87,8 @@ Waiting deadlines are persisted, default to 180 seconds, and are evaluated on ba
 - UUID application identifiers; `shipment_items` uses its shipment/item composite key. Framework keys follow LangGraph's own schema.
 - Timezone-aware timestamps, UTC API values, viewer-local display. Stored source promises remain stable across seed reruns.
 - Integer minor currency units plus currency code; no floating-point monetary calculations.
-- Dummy addresses/payment profiles only. Real credentials belong in ignored `.env` files, not database demo profiles or model context.
+- Sample addresses and dummy payment profiles only. Real credentials belong in ignored `.env` files, not database demo profiles or model context.
 - Owned foreign keys, uniqueness/check constraints, transactional service checks, retry keys, and optimistic versions protect record scope and transitions.
-- Initial retrieval uses native PostgreSQL full-text search. pgvector/embeddings are optional future enhancements, absent from this schema.
+- Retrieval uses scoped BM25 + CPU FAISS, rank fusion and cross-encoder reranking. PostgreSQL numeric arrays persist embeddings without a server extension. See [retrieval setup](retrieval.md).
 
 Run [explicit setup](../README.md#local-setup) to migrate/seed. No database reset or role creation is part of that setup. PostgreSQL tests use rollback-isolated fixtures; support integration tests also create/drop an isolated temporary test schema rather than modifying live support records.

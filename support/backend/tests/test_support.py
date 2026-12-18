@@ -1,7 +1,7 @@
 """Support lifecycle checks use the real database and never reset shared schemas."""
 
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -81,6 +81,49 @@ def test_customer_messages_are_retry_safe_and_scoped(support_client: TestClient)
         ).status_code
         == 404
     )
+
+
+def test_payment_redaction_persists_and_retries_with_contacts_preserved(
+    support_client: TestClient, support_session: Session
+) -> None:
+    conv = create_conversation(support_client)
+    message_path = f"/api/v1/customers/{CUSTOMER}/conversations/{conv['id']}/messages"
+    raw = "Email customer@example.com; card 4111111111111111; CVV: 123"
+    payload = {"content": raw, "client_message_id": str(uuid4())}
+    first = support_client.post(message_path, json=payload)
+    second = support_client.post(message_path, json=payload)
+    assert first.status_code == second.status_code == 200
+    assert second.json()["reused"] is True
+    persisted = support_session.scalar(
+        select(Message).where(Message.client_message_id == payload["client_message_id"])
+    )
+    assert "4111" not in persisted.content and "123" not in persisted.content
+    assert "customer@example.com" in persisted.content
+
+    current = second.json()["conversation"]
+    created = support_client.post(
+        "/api/v1/internal/tickets",
+        json={
+            **ticket_payload(current),
+            "title": raw,
+            "description": raw,
+        },
+    )
+    assert created.status_code == 200
+    case_id = created.json()["ticket"]["id"]
+    update_payload = {"request_id": str(uuid4()), "content": raw}
+    for _ in range(2):
+        update = support_client.post(f"/api/v1/tickets/{case_id}/updates", json=update_payload)
+        assert update.status_code == 200
+    saved = support_session.get(Ticket, UUID(case_id))
+    assert (
+        "4111" not in saved.title + saved.description
+        and "customer@example.com" in saved.description
+    )
+    events = support_session.scalars(
+        select(TicketEvent).where(TicketEvent.ticket_id == case_id)
+    ).all()
+    assert all("4111" not in str(row.details) + row.summary for row in events)
 
 
 def test_ticket_creation_replay_and_subject_dedup(

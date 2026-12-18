@@ -1,4 +1,4 @@
-# Phase 1 implementation modules
+# Still — Phase 1 implementation modules
 
 The user authorized completing all Phase 1 modules without intermediate review pauses. Historical module-review gates are superseded. The final handover covers the local storefront, AI support, and human support integration.
 
@@ -9,7 +9,7 @@ See [README.md](README.md) for setup, [demo-guide.md](docs/demo-guide.md) for th
 | Module | Responsibility | Delivered code | Status |
 | --- | --- | --- | --- |
 | M01 | Workspace and foundations | uv workspace/lockfile, independent FastAPI packages, validated settings, health/service APIs, Swagger | Implemented |
-| M02 | Commerce source data | PostgreSQL migrations, profiles, dummy addresses/payments, seller ratings, reviews, orders, shipments/refunds, scoped read APIs | Implemented |
+| M02 | Commerce source data | PostgreSQL migrations, profiles, sample addresses and dummy payments, seller ratings, reviews, orders, shipments/refunds, scoped read APIs | Implemented |
 | M03 | Storefront and checkout | 30-product catalog, filters/search/sort, details/reviews, customer-scoped bag, persisted dummy checkout, snapshots, retry keys | Implemented |
 | M04 | Support persistence | Support schema, messages, ticket deduplication/reopening, events, manual claims, one live slot, timeout, notifications | Implemented |
 | M05 | Simple policy RAG | Six authored Markdown sources, versioned ingestion, section chunks, indexed PostgreSQL English full-text search, citations, explicit unknown behavior | Implemented |
@@ -48,7 +48,7 @@ Browser checks verified catalog/details/reviews, persisted checkout, greeting, a
 
 Live Google-hosted planner and grounded-answer calls succeeded, including a complete cited customer API response and automatic refund ticket. Intermittent Google `500 INTERNAL` failures also occurred; bounded retries and failure recovery preserve messages and offer human support. Observed successful complete requests took 63.4 seconds for the policy answer and 40.9 seconds for refund ticket creation. No reliable latency or unlimited quota is claimed.
 
-The setup helper was rerun successfully through all five steps, preserving existing orders/cases and six policy sources with 21 chunks. Support PostgreSQL tests create/drop an isolated temporary schema, requiring schema DDL permissions; they do not mutate live support cases.
+The setup helper was rerun successfully through all five steps, preserving existing orders/cases and, at that checkpoint, six policy sources with 21 chunks. The current Still corpus has five customer policy sources; support workflow rules have moved out of retrieval (see [policy content](docs/policies.md)). Support PostgreSQL tests create/drop an isolated temporary schema, requiring schema DDL permissions; they do not mutate live support cases.
 
 The launcher was exercised on temporary ports: both APIs became responsive, interruption stopped its own children, and both ports were released. Coordinator-owned preview servers were stopped after verification. Run the documented launcher to start your demo.
 

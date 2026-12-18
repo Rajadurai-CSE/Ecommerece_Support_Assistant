@@ -35,7 +35,7 @@ def test_openapi_documents_the_typed_health_contract() -> None:
 
     assert response.status_code == 200
     schema = response.json()
-    assert schema["info"]["title"] == "E-commerce API"
+    assert schema["info"]["title"] == "Still Commerce API"
     health = schema["paths"]["/api/v1/health"]["get"]
     response_schema = health["responses"]["200"]["content"]["application/json"]["schema"]
     assert response_schema == {"$ref": "#/components/schemas/HealthResponse"}

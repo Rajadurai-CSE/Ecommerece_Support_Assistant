@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
+from ecommerce_guardrails import redact_payment, sanitize_value
 from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -85,9 +86,9 @@ def append_message(
         conversation_id=value.id,
         sequence=sequence,
         sender_type=sender,
-        content=content,
+        content=redact_payment(content),
         client_message_id=client_id,
-        citations=citations or [],
+        citations=sanitize_value(citations or []),
         agent_id=DEFAULT_AGENT_ID if sender == "agent" else None,
     )
     session.add(message)
@@ -109,12 +110,12 @@ def event(
     item = TicketEvent(
         ticket_id=value.id,
         event_type=kind,
-        summary=summary,
+        summary=redact_payment(summary),
         operation_key=key or uuid4(),
         actor_type=actor,
         actor_agent_id=DEFAULT_AGENT_ID if actor == "agent" else None,
         visibility="customer",
-        details=details or {},
+        details=sanitize_value(details or {}),
     )
     session.add(item)
     value.version += 1
@@ -149,7 +150,7 @@ def notify(
             conversation_id=conv.id,
             message_id=message.id if message else None,
             type=kind,
-            text=content,
+            text=redact_payment(content),
             dedupe_key=key,
         )
     )
@@ -312,6 +313,7 @@ def customer_message(
     content: str,
     message_id: UUID,
 ) -> dict:
+    content = redact_payment(content)
     serialize(session)
     conv = conversation(session, identifier, customer_id)
     existing = session.scalar(
@@ -555,7 +557,7 @@ def create_ticket(
             description=payload.description,
             status="open",
             response_due_at=now() + timedelta(hours=settings.ticket_response_hours),
-            commerce_context=source,
+            commerce_context=sanitize_value(source),
             version=1,
         )
         session.add(value)
@@ -646,7 +648,7 @@ def request_handoff(
             reason=payload.reason,
             status="queued",
             summary=payload.summary,
-            completed_checks=payload.completed_checks,
+            completed_checks=sanitize_value(payload.completed_checks),
             queued_at=queued_at,
             wait_expires_at=queued_at + timedelta(seconds=settings.live_wait_seconds),
             operation_key=payload.operation_key,
@@ -750,6 +752,7 @@ def operator_action(
     key: UUID,
     content: str | None = None,
 ) -> TicketView:
+    content = redact_payment(content) if content is not None else None
     serialize(session)
     value = ticket(session, identifier)
     previous = session.scalar(select(TicketEvent).where(TicketEvent.operation_key == key))

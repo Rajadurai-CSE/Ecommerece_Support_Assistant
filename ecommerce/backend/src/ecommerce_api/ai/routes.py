@@ -4,8 +4,9 @@ from typing import Annotated, Literal
 from urllib.parse import urlencode
 from uuid import UUID
 
+from ecommerce_guardrails import redact_payment, sanitize_input
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, StringConstraints
 from sqlalchemy import text
 
 from ecommerce_api.ai.service import process_turn
@@ -16,7 +17,12 @@ from ecommerce_api.knowledge.service import search_documents
 from ecommerce_api.support_client import SupportClient
 
 router = APIRouter(prefix="/api/v1", tags=["Customer support"])
-Content = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+Content = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+    BeforeValidator(sanitize_input),
+    AfterValidator(redact_payment),
+]
 
 
 class ConversationCreate(BaseModel):
@@ -104,7 +110,7 @@ def send_message(
     saved = support.request(
         "POST",
         base(customer_id) + f"/conversations/{conversation_id}/messages",
-        payload.model_dump(mode="json"),
+        {**payload.model_dump(mode="json"), "content": redact_payment(payload.content)},
     )
     view = saved["conversation"]
     message = saved["message"]

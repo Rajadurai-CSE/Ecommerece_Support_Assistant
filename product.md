@@ -1,4 +1,4 @@
-# E-Commerce AI Support Assistant — Product Brief
+# Still — E-Commerce AI Support Assistant — Product Brief
 
 Status: Phase 1 storefront, checkout, support workflows, simple policy RAG, and embedded AI/human interfaces are implemented and verified locally. See [MODULES.md](MODULES.md) and [verification results](docs/verification.md), including provider limitations. Local PostgreSQL is selected first, Supabase later. Retrieval uses native PostgreSQL full-text search with no embeddings; pgvector is an optional later enhancement. The configurable default is Google-hosted `gemma-4-31b-it` through LangChain; live cited answers and automatic ticket creation were verified.
 
@@ -12,7 +12,7 @@ The [backend overview](docs/backend-overview.md) illustrates the two-project int
 
 ## 1. Product purpose
 
-Build a small fictional e-commerce platform with an AI customer support assistant. The store provides realistic context; the main portfolio feature is an assistant that retrieves relevant information, answers grounded questions, creates support tickets, and hands conversations to human agents.
+Build an e-commerce platform named Still with an AI customer support assistant. The store provides realistic context; the main portfolio feature is an assistant that retrieves relevant information, answers grounded questions, creates support tickets, and hands conversations to human agents.
 
 The project should demonstrate AI engineering through document retrieval, structured tool use, conversation state, reliable support workflows, human handoff, and scenario-based evaluation.
 
@@ -28,7 +28,7 @@ The project should demonstrate AI engineering through document retrieval, struct
 - Automatic ticket creation for missed delivery/refund promises.
 - Human support through an agent portal, including queued follow-up and in-app notifications.
 
-The commerce data model also includes product reviews, structured product attributes, seller rating summaries, fictional customer addresses, and fictional saved payment methods. Reviews prepare Phase 2; review-based AI recommendations and analysis remain outside Phase 1.
+The commerce data model also includes product reviews, structured product attributes, seller rating summaries, sample customer addresses, and saved dummy payment methods. Reviews prepare Phase 2; review-based AI recommendations and analysis remain outside Phase 1.
 
 The assistant can read information and perform support actions. It cannot issue refunds, cancel orders, change shipment details, authorize replacements, or execute payment actions.
 
@@ -46,8 +46,8 @@ Use two separately runnable projects in one repository, each with a frontend, Fa
 ### Project A: e-commerce, AI assistant, and all customer interactions
 
 - Simple demo customer entry using a seeded customer selector; no password screen.
-- Small product catalog and dummy purchase flow, sufficient to establish an order.
-- Saved fictional delivery addresses and display-only dummy payment methods, selectable at checkout. Each order preserves purchase-time snapshots; no real payment processing is involved.
+- Small product catalog and checkout flow with dummy payments, sufficient to establish an order.
+- Saved sample delivery addresses and display-only dummy payment methods, selectable at checkout. Each order preserves purchase-time snapshots; no real payment processing is involved.
 - Seeded product star ratings/review text and seller rating/rater-count summaries. Structured category, brand, color, fit, size, and material support later product filtering.
 - Order list and order details with shipment status, delivery promises, and refund records.
 - Embedded AI chat, including order selection when the customer has multiple orders. The AI workflow, tools, policy retrieval, and model integration live in the e-commerce backend.
@@ -61,7 +61,7 @@ The storefront should remain small. A customer can also use seeded orders immedi
 ### Project B: public human support workspace
 
 - Public default support page, with no support user ID/password, registration, or operator account-management flow.
-- One seeded default support identity. All visitors to this demo page use that same identity and can see all fictional tickets.
+- One seeded default support identity. All visitors to this demo page use that same identity and can see all sample tickets.
 - Ticket queue and queued human requests; tickets are picked manually. No automatic assignment or multi-agent routing.
 - Order context, issue details, previous messages, completed checks, and AI handoff summary.
 - Ability to pick a ticket for review, investigate asynchronously, and post public updates without a live session.
@@ -171,7 +171,7 @@ This historical shortlist is not a benchmark or a reason to add another service 
 
 The default hosted model is Gemma 4 31B (`gemma-4-31b-it`) through the Google API and LangChain. A real planner invocation is verified; the application validates a JSON plan and dispatches tools itself, without relying on native function calling. Free access and quotas depend on the active account/model/project; no unlimited allowance is claimed. A factual turn can require planning and answer-generation requests.
 
-The implemented graph bounds execution, the provider adapter limits retries/timeouts, and quota failures produce a truthful saved response with human-support choices. No document embedding calls occur. Model context uses fictional demo data; provider usage terms should be reviewed for any future non-fictional deployment.
+The implemented graph bounds execution, the provider adapter limits retries/timeouts, and quota failures produce a truthful saved response with human-support choices. No document embedding calls occur. Model context uses Still demo data; provider usage terms should be reviewed for any future production deployment.
 
 Orders and ticket statuses come from structured database queries. Document retrieval provides policy explanations; it must not substitute for current transactional data.
 
@@ -199,7 +199,7 @@ The model interprets language and drafts explanations. Backend rules validate de
 
 Conversation state includes customer/order references, issue type, completed checks, existing ticket, handoff choice, conversation owner, and supporting tool results.
 
-Seed a fictional dataset with on-time deliveries, overdue shipments, pending refunds, delivered-but-not-received cases, split shipments, existing tickets, and missed ticket deadlines. Include matching policy documents and available/unavailable agent scenarios. Also seed customer addresses, fictional payment profiles, seller rating summaries, and varied product reviews about fit, color, comfort, material, durability, and usage for Phase 2.
+Seed a sample dataset with on-time deliveries, overdue shipments, pending refunds, delivered-but-not-received cases, split shipments, existing tickets, and missed ticket deadlines. Include matching policy documents and available/unavailable agent scenarios. Also seed customer addresses, dummy payment profiles, seller rating summaries, and varied product reviews about fit, color, comfort, material, durability, and usage for Phase 2.
 
 Ticket lifecycle: **Open → In review → Resolved**, with reopening for the same unresolved case. Track live handoff separately as **Queued → Assigned → Completed/Cancelled**. Conversation modes are **AI, Waiting for human, Follow-up, Human, Closed**. Waiting/follow-up disable customer text submission. Migrations/models and [API contracts](docs/api-contracts.md) define the implemented schema.
 
@@ -229,7 +229,7 @@ Business deadline evaluation happens when the customer contacts support or views
 Before calling the first version complete, demonstrate these behaviors through the two interfaces:
 
 1. A normal tracking question returns the correct status without opening an unnecessary ticket.
-2. A policy answer cites the relevant fictional policy document.
+2. A policy answer cites the relevant Still policy document.
 3. A first overdue delivery/refund report automatically creates a visible ticket.
 4. A repeated report of the same issue reuses the ticket.
 5. A missed ticket deadline leads to a truthful update and a wait-or-connect choice.
@@ -239,7 +239,7 @@ Before calling the first version complete, demonstrate these behaviors through t
 9. An agent can claim the request, read its context, and reply; the customer receives an in-app notification.
 10. Missing policy evidence or a failed tool does not result in invented information or a false success claim.
 11. The entire customer experience remains inside the e-commerce website, including human replies and ticket tracking.
-12. Anyone can open the default support demo page and manually pick a fictional ticket without signing in.
+12. Anyone can open the default support demo page and manually pick a sample ticket without signing in.
 13. Pending/follow-up customer message writes are rejected, including repeated submissions or direct API requests.
 14. The live-wait timeout survives refresh/revisit, produces one status update, and retains the original case.
 15. A second live conversation cannot start while the first occupies the default operator's live slot.
@@ -249,6 +249,6 @@ Evaluate routing correctness, ticket duplication, supported factual claims, hand
 
 ## 11. Handover and later decisions
 
-The implemented first version includes dummy checkout, six policy sources, case deduplication/reopening, a configurable 180-second wait, public manual support, and one live slot. Start with the [README](README.md) and [demo guide](docs/demo-guide.md); final verification is recorded in [MODULES.md](MODULES.md).
+The implemented first version includes dummy checkout, five Still policy sources, case deduplication/reopening, a configurable 180-second wait, public manual support, and one live slot. Start with the [README](README.md) and [demo guide](docs/demo-guide.md); final verification is recorded in [MODULES.md](MODULES.md).
 
 Future decisions include semantic retrieval/embedding evaluation, product-understanding workflows, hosted database/application deployment, and production identity/payment integrations. Supabase migration must address existing data transfer as well as configuration. Active model quota remains an account-level operational constraint.

@@ -1,4 +1,4 @@
-# Local PostgreSQL setup
+# Still — Local PostgreSQL setup
 
 Selected development approach: PostgreSQL on Windows first; Supabase is a later hosting target. No cloud service is required for the current setup.
 
@@ -41,10 +41,10 @@ Expected database/user: `ecommerce_rag` and `postgres`.
 
 ## M02 next steps
 
-These steps are completed: uv dependencies, database configuration, commerce-owned migrations/models, fictional seeds, and verified read APIs. Stop for M02 review before M03. No support tables were created and the user-created database was not dropped or recreated.
+These steps are completed: uv dependencies, database configuration, commerce-owned migrations/models, sample seeds, and verified read APIs. Stop for M02 review before M03. No support tables were created and the user-created database was not dropped or recreated.
 
-pgvector is needed for the later RAG module, not for the initial commerce connection. Its local Windows installation/availability will be verified separately before retrieval migrations.
+Current RAG uses CPU FAISS with embeddings persisted as ordinary PostgreSQL numeric arrays. The pgvector server extension and a native C++ build toolchain are unnecessary; see [retrieval setup](retrieval.md).
 
 ## Later Supabase move
 
-Keep database/schema creation and fictional seed data reproducible through migrations and seed commands. Switching environments changes host, port, credentials, and required TLS settings. Reapplying migrations/seeds creates a fresh demo; preserving existing customer/order data requires an explicit data transfer. Do not describe a connection-string change alone as migration of existing data.
+Keep database/schema creation and sample seed data reproducible through migrations and seed commands. Switching environments changes host, port, credentials, and required TLS settings. Reapplying migrations/seeds creates a fresh demo; preserving existing customer/order data requires an explicit data transfer. Do not describe a connection-string change alone as migration of existing data.

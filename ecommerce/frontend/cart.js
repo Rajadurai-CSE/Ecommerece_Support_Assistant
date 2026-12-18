@@ -76,7 +76,7 @@ export function createCart(getCustomer, onOrder) {
     const submit = button("Place order →", "primary-button checkout-submit");
     submit.type = "submit";
     submit.disabled = true;
-    form.append(el("h3", "", "Make it yours"), el("p", "muted", "This portfolio store uses fictional delivery and payment details. No payment is collected."), profiles, formError, submit);
+    form.append(el("h3", "", "Make it yours"), el("p", "muted", "Still uses dummy payments. No card is charged and no cash is collected. Do not enter real payment details."), profiles, formError, submit);
     container.replaceChildren(lines, totalRow, form);
 
     let addresses;

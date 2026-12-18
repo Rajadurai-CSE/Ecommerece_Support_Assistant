@@ -1,4 +1,4 @@
-# Architecture and module ownership
+# Still — Architecture and module ownership
 
 Status: Phase 1 architecture implemented: two frontends/backends, PostgreSQL commerce/support schemas, dummy checkout, simple policy RAG, LangGraph, and human support workflows. Final integration results are recorded in [MODULES.md](../MODULES.md). Dedicated role provisioning was declined; current local credentials are preserved. Earlier module review gates are superseded by authorization to finish Phase 1.
 
@@ -14,13 +14,13 @@ Confirmed:
 - The customer stays on the e-commerce website for the embedded AI chat, human chat, ticket tracking, and notifications.
 - Each project has a Python/FastAPI backend and owns its PostgreSQL schema. Communication crosses project boundaries through APIs, not direct table access.
 - The e-commerce backend owns AI orchestration, retrieval, and model integration. The support backend owns shared conversations, tickets, human replies, and notifications.
-- The support page is public for the fictional demo: no support user ID/password, one seeded default support identity, and all tickets visible.
+- The support page is public for the Still demo: no support user ID/password, one seeded default support identity, and all tickets visible.
 - Tickets are picked manually from the queue. There is no automatic assignment or multi-agent routing.
 - Only one live human conversation can be active in the demo at a time. Reviewing/updating other tickets does not reserve a live slot.
 - Customer message submission is disabled while awaiting human support; status and history remain visible.
 - After a short waiting timeout, retain the case for asynchronous follow-up and show that live support is unavailable. Notify inside the e-commerce website when review starts or an agent replies.
 - The support operator can investigate and post updates or resolve a case while the customer is offline.
-- Commerce data includes product reviews for Phase 2, seller rating summaries, and fictional saved addresses/payment methods. Checkout snapshots the selected address and payment display values on each order.
+- Commerce data includes product reviews for Phase 2, seller rating summaries, and sample saved addresses and dummy payment methods. Checkout snapshots the selected address and payment display values on each order.
 - LangChain model integration and LangGraph orchestration.
 - Local Windows PostgreSQL is selected for initial development, with Supabase as the later hosting target. See [local setup](local-postgres.md).
 - One order and one issue per conversation. The order can be unknown while the assistant asks clarifying questions. A new issue or different order starts a new conversation.
@@ -31,15 +31,15 @@ Confirmed:
 Implemented technical choices:
 
 - One local PostgreSQL instance, separately owned `commerce`/`support` schemas and migration histories. No new database roles were provisioned.
-- Native PostgreSQL English full-text retrieval over versioned policy sections, without embeddings. pgvector is an optional future semantic-retrieval enhancement.
-- Configurable Google-hosted `gemma-4-31b-it` through LangChain; a live planner invocation is verified. LangGraph dispatches a validated JSON plan through application code, not provider-native function calls.
+- Versioned policy retrieval through BM25 + CPU FAISS, reciprocal rank fusion and MiniLM reranking. PostgreSQL holds bounded chunks, citation lineage and embedding arrays; no pgvector extension is required. See [retrieval details](retrieval.md).
+- Configurable Google-hosted `gemini-3.5-flash-lite` through LangChain; a live planner invocation is verified. LangGraph dispatches a validated JSON plan through application code, not provider-native function calls.
 - Polling for saved conversations, support queues, and notifications, with no model call on reads.
 - Server-owned 180-second default live-wait timeout, configurable through `SUPPORT_LIVE_WAIT_SECONDS`.
 - Commerce-owned PostgreSQL LangGraph checkpoints, separate from support-owned public message history.
 
 ## 2. Model decision
 
-The configurable default is `gemma-4-31b-it` through `ChatGoogleGenerativeAI`. A real planner request succeeded. Gemma and Gemini are different model families; this uses Google's hosted API with the Gemma model ID.
+The configurable default is `gemini-3.5-flash-lite` through `ChatGoogleGenerativeAI`. A real planner request succeeded. Gemma and Gemini are different model families; this uses Google's hosted API with the Gemma model ID.
 
 The adapter requests a JSON plan or grounded answer and validates it with Pydantic. Analysis uses the message, history, selected order, linked-ticket status, escalation choice, and pending checks to choose a conversation or support route. A conversation plan contains a short social reply and cannot contain tool requests or support-operation fields; it ends the graph immediately without changing case context or clearing pending work. There is no fixed greeting phrase matcher. A substantive or mixed social/support message follows analyze → evidence → support rules → answer. Policy and order facts require verified evidence; social replies do not require documents or citations. Backend dispatch executes the four permitted tools, enforcing ownership, state, deadlines, and action prerequisites. An acknowledgement alone is not consent to hand off or confirm troubleshooting. Native provider tool declarations are not required or claimed. Account quotas can prevent any AI reply, including greetings; failures remain visible and offer human support.
 
@@ -78,9 +78,9 @@ Both owned schemas, policy tables, and checkpoints share the local PostgreSQL in
 | Module | Responsibility | Owns | Does not own |
 | --- | --- | --- | --- |
 | Platform and contracts | Per-project configuration/database access, API contracts, errors, integration conventions | Documented cross-project contracts and infrastructure conventions | Cross-project direct database writes |
-| Commerce | Demo customers, saved fictional addresses/payment methods, catalog, reviews, seller ratings, dummy orders, shipments, refunds | Commerce source records, checkout snapshots, and read APIs | Phase 2 recommendation workflows, AI refunds, or real payment execution |
+| Commerce | Demo customers, saved sample addresses/payment methods, catalog, reviews, seller ratings, dummy orders, shipments, refunds | Commerce source records, checkout snapshots, and read APIs | Phase 2 recommendation workflows, AI refunds, or real payment execution |
 | Support operations | Cases, history, manual picks, one live session, shared messages, notifications, waiting timeout | Support project and durable support state | AI orchestration or commerce tables |
-| Knowledge retrieval | Policy versioning, authored-section chunks, PostgreSQL lexical retrieval, source references | E-commerce policy tables and ingestion | Current support facts or embeddings in Phase 1 |
+| Knowledge retrieval | Policy versions, bounded section/table chunks, BM25/FAISS and reranking, citations | E-commerce policy and embedding tables | Live order/support facts |
 | AI orchestration | Intent interpretation, contextual checks, tool selection, response generation, run traces | E-commerce project LangGraph workflow, checkpoints, prompts, tool adapters | Support tables or operator actions |
 | Customer application | Product/order screens, chat, ticket history, notifications | Customer-facing HTML/CSS/JS | Backend rule enforcement |
 | Agent application | Public ticket queue, pick/review, start/end live chat, reply/resolve workflow | Support-project HTML/CSS/JS with default operator | Login, automatic assignment, or multi-agent management |
@@ -165,7 +165,7 @@ Each backend uses `/api/v1`; exact implemented paths/payloads are in [api-contra
 | Area | Operations | Minimum information returned |
 | --- | --- | --- |
 | Demo identity | Select a seeded customer; use the default support identity automatically | Customer context or default operator display name; no support sign-in |
-| Commerce | List products/reviews/seller ratings; list own dummy addresses/payment profiles; create/read dummy orders | Structured product attributes, source reviews, seller rating/count, display-only payment profiles, checkout snapshots, shipments, refunds |
+| Commerce | List products/reviews/seller ratings; list own sample addresses and dummy payment profiles; create/read dummy orders | Structured product attributes, source reviews, seller rating/count, display-only payment profiles, checkout snapshots, shipments, refunds |
 | Conversations | Create/list/read; submit message; poll complete small-demo history | Conversation ID, scope, mode, ordered messages, ticket, can_send_message, waiting deadline, permitted UI actions |
 | Tickets | List/read own cases | Ticket number, status, customer-visible updates, factual response deadline |
 | Support choice | Submit wait/connect action | Persisted choice and resulting handoff state; validates the offered action |
@@ -215,6 +215,6 @@ Once a customer selects human support, AI business actions and generated replies
 
 ## 11. Handover and future decisions
 
-The complete local demo includes checkout and seeded scenarios, six policy sources, configurable Gemma integration, native PostgreSQL retrieval, and a 180-second default waiting deadline. Final verification is in [MODULES.md](../MODULES.md).
+The complete local demo includes checkout and seeded scenarios, five Still policy sources, configurable Gemini integration, hybrid BM25/FAISS retrieval, and a 180-second default waiting deadline. Final verification is in [MODULES.md](../MODULES.md).
 
-Later work may evaluate semantic retrieval/pgvector, product understanding, hosting/data transfer, production authentication/roles, and background workers. Model quotas remain an account-level operational constraint; no unlimited free tier is assumed.
+Later work may evaluate retrieval relevance calibration, product understanding, hosting/data transfer, production authentication/roles, and background workers. Model quotas remain an account-level operational constraint; no unlimited free tier is assumed.

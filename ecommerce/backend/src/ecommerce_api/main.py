@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -68,10 +69,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.info("service.stopped")
 
     application = FastAPI(
-        title="E-commerce API",
+        title="Still Commerce API",
         version=__version__,
         description=(
-            "PostgreSQL-backed storefront, dummy checkout, and embedded AI/human support. "
+            "Still storefront, dummy payments, and embedded AI/human customer care. "
             "Select a customer using GET /api/v1/customers. "
             "Prices are integer minor currency units. "
             "Support is an independent backend; customer interactions remain on this website."
@@ -82,6 +83,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(commerce_router)
     application.include_router(ai_router)
     application.add_middleware(RequestLoggingMiddleware)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default errors echo rejected request values, including payment data.
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": [
+                    {"type": error["type"], "loc": error["loc"], "msg": error["msg"]}
+                    for error in exc.errors()
+                ]
+            },
+        )
 
     @application.exception_handler(SupportError)
     async def support_error(request: Request, exc: SupportError) -> JSONResponse:
